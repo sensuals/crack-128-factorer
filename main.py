@@ -31,10 +31,24 @@ CHUNKS = _chunks()
 BASES = (2, 325, 9375, 28178, 450775, 9780504, 1795265022)
 
 def is_prime(n):
+    # n has no prime factor below 1000, so below 1000**2 it is prime.
+    if n < 1000000:
+        return True
     d = n - 1
     s = (d & -d).bit_length() - 1
     d >>= s
-    for a in BASES:
+    # Tiered deterministic base sets, each exact below its bound; the
+    # seven-base set covers everything under 2**64.
+    bases = BASES
+    if n < 9080191:
+        bases = (31, 73)
+    elif n < 4759123141:
+        bases = (2, 7, 61)
+    elif n < 2152302898747:
+        bases = (2, 3, 5, 7, 11)
+    elif n < 3474749660383:
+        bases = (2, 3, 5, 7, 11, 13)
+    for a in bases:
         a %= n
         if a == 0:
             continue
@@ -68,11 +82,24 @@ def rho(n):
                 m = r - k
                 if m > 128:
                     m = 128
+                batch = m
+                # Four differences ride into q before the mod, so the
+                # batch pays one reduction per four steps.
+                while m >= 4:
+                    y = (y * y + c) % n
+                    q *= x - y
+                    y = (y * y + c) % n
+                    q *= x - y
+                    y = (y * y + c) % n
+                    q *= x - y
+                    y = (y * y + c) % n
+                    q = q * (x - y) % n
+                    m -= 4
                 for _ in range(m):
                     y = (y * y + c) % n
                     q = q * (x - y) % n
                 g = gcd(q, n)
-                k += m
+                k += batch
             r <<= 1
         if g == n:
             g = 1
